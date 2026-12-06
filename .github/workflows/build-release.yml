@@ -68,8 +68,31 @@ jobs:
       - name: Compile Android APK
         working-directory: android
         run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories.all { repo ->
+                if (repo instanceof MavenArtifactRepository) {
+                  def u = repo.url.toString()
+                  if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                    repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+                }
+              }
+            }
+            repositories.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def u = repo.url.toString()
+                if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                  repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+              }
+            }
+          }
+          EOF
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Collect APK artifact
         run: |
