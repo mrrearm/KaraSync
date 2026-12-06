@@ -1,5 +1,6 @@
 import { DialectId, ExtractionVerificationMeta, LyricLine } from '../types';
 import { createLineId } from './lyrics';
+import { resolveApiUrl } from './platform';
 
 export interface ExtractLyricsProgress {
   step: number;
@@ -169,7 +170,7 @@ export async function extractLyricsFromAudio(
     mimeType = 'audio/wav';
   }
 
-  const response = await fetch('/api/extract-lyrics', {
+  const response = await fetch(resolveApiUrl('/api/extract-lyrics'), {
     method: 'POST',
     headers: {
       'Content-Type': mimeType,
@@ -187,9 +188,20 @@ export async function extractLyricsFromAudio(
     const data = (await response.json().catch(() => ({}))) as {
       error?: string;
     };
+    if (data.error) {
+      throw new Error(data.error);
+    }
+    if (
+      response.status === 404 ||
+      response.status === 405 ||
+      contentType.includes('text/html')
+    ) {
+      throw new Error(
+        'L’estrazione automatica del testo dall’audio richiede il server KaraSync attivo (non incluso su GitHub Pages o nell’APK standalone). Puoi incollare o importare il testo (.TXT/.LRC) manualmente, oppure collegare un server backend con KARASYNC_API_URL.'
+      );
+    }
     throw new Error(
-      data.error ||
-        'Impossibile estrarre il testo da questa traccia audio. Riprova.'
+      'Impossibile estrarre il testo da questa traccia audio. Riprova.'
     );
   }
 

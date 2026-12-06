@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { ASPECT_DIMENSIONS, LyricLine, VideoStyleConfig } from '../types';
 import { renderKaraokeFrame } from './canvasRenderer';
+import { resolveApiUrl } from './platform';
 
 export interface ExportVideoOptions {
   canvas: HTMLCanvasElement;
@@ -486,7 +487,7 @@ async function remuxToSeekableMp4(
       ? baseMime
       : 'application/octet-stream';
 
-    const response = await fetch('/api/remux-mp4', {
+    const response = await fetch(resolveApiUrl('/api/remux-mp4'), {
       method: 'POST',
       headers: {
         'Content-Type': contentType,

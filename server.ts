@@ -308,6 +308,20 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
 
+  app.use('/api', (req: Request, res: Response, next: express.NextFunction) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, X-Audio-Mime, X-Track-Context'
+    );
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, ffmpegAvailable: fs.existsSync(FFMPEG_BIN) });
   });

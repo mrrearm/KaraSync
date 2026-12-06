@@ -46,3 +46,21 @@ export function getApkDownloadUrl(): string {
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${normalizedBase}downloads/KaraSync-by-RayD.apk`;
 }
+
+/**
+ * Optional external KaraSync backend URL (set via VITE_API_BASE_URL at build time)
+ * so static deployments (GitHub Pages) and Capacitor Android APKs can call /api/*.
+ */
+export function getApiBaseUrl(): string {
+  const raw = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) {
+    return '';
+  }
+  return raw.replace(/\/+$/, '');
+}
+
+export function resolveApiUrl(endpoint: string): string {
+  const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const base = getApiBaseUrl();
+  return base ? `${base}${normalizedPath}` : normalizedPath;
+}
