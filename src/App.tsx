@@ -36,7 +36,10 @@ import {
   formatLrc,
   formatTime,
   getActiveLyricState,
+  hasLrcTimestamps,
   parseLyricsInput,
+  scaleLyricsPacing,
+  shiftLyricsTiming,
 } from './utils/lyrics';
 import {
   deleteProjectRecord,
@@ -73,6 +76,7 @@ export default function App() {
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [duration, setDuration] = useState<number>(0);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [vocalEnergyPerSec, setVocalEnergyPerSec] = useState<number[]>([]);
   const [estimatedBpm, setEstimatedBpm] = useState<number | null>(null);
   const [instrumentalSpans, setInstrumentalSpans] = useState<
     Array<{ start: number; end: number }>
@@ -215,6 +219,7 @@ export default function App() {
       try {
         const result = await analyzeAudioBlob(blob, 110);
         setWaveformPeaks(result.peaks);
+        setVocalEnergyPerSec(result.vocalEnergyPerSec);
         setDuration(result.duration);
         setEstimatedBpm(result.estimatedBpm);
         setInstrumentalSpans(result.instrumentalSpans);
@@ -223,6 +228,7 @@ export default function App() {
         const fallbackDur = presetDuration ?? 30;
         setDuration(fallbackDur);
         setWaveformPeaks(Array.from({ length: 80 }, () => 0.35));
+        setVocalEnergyPerSec([]);
         setEstimatedBpm(null);
         setInstrumentalSpans([]);
         return {
@@ -554,20 +560,26 @@ export default function App() {
     }
 
     if (rawText.trim().length > 0) {
-      const parsed = parseLyricsInput(rawText, result.duration);
-      const synced =
-        result.peaks.length > 0
-          ? autoSyncWithAudioEnvelope(parsed, result.peaks, result.duration)
-          : parsed;
-      setLyrics(synced);
+      const parsed = parseLyricsInput(rawText, result.duration, {
+        peaks: result.peaks,
+        vocalEnergyPerSec: result.vocalEnergyPerSec,
+        instrumentalSpans: result.instrumentalSpans,
+        bpm: result.estimatedBpm,
+      });
+      setLyrics(parsed);
     }
     notify(`Canzone caricata: ${file.name}`);
   };
 
-  // Raw lyrics text edit
+  // Raw lyrics text edit (automatically aligns plain pasted text to active vocal regions)
   const handleRawTextChange = (nextRaw: string) => {
     setRawText(nextRaw);
-    const parsed = parseLyricsInput(nextRaw, duration || 30);
+    const parsed = parseLyricsInput(nextRaw, duration || 30, {
+      peaks: waveformPeaks,
+      vocalEnergyPerSec,
+      instrumentalSpans,
+      bpm: estimatedBpm,
+    });
     setLyrics(parsed);
   };
 
@@ -576,7 +588,12 @@ export default function App() {
     try {
       const text = await file.text();
       setRawText(text);
-      const parsed = parseLyricsInput(text, duration || 30);
+      const parsed = parseLyricsInput(text, duration || 30, {
+        peaks: waveformPeaks,
+        vocalEnergyPerSec,
+        instrumentalSpans,
+        bpm: estimatedBpm,
+      });
       setLyrics(parsed);
       setExtractionError(null);
       setExtractionNotice(null);
@@ -586,16 +603,64 @@ export default function App() {
     }
   };
 
-  // Auto-sync lyrics to audio waveform envelope
+  // Auto-sync lyrics to vocal-band energy & instrumental spans
   const handleAutoSync = () => {
     if (lyrics.length === 0) return;
     const synced = autoSyncWithAudioEnvelope(
       lyrics,
       waveformPeaks,
-      duration || 30
+      duration || 30,
+      vocalEnergyPerSec,
+      instrumentalSpans
     );
     setLyrics(synced);
-    notify('Testo sincronizzato automaticamente con il ritmo della traccia.');
+    if (hasLrcTimestamps(rawText)) {
+      const lrcLines = formatLrc(synced, title, artist)
+        .split('\n')
+        .filter((line) => /^\[\d{2}:\d{2}/.test(line))
+        .join('\n');
+      if (lrcLines) setRawText(lrcLines);
+    }
+    notify('Testo sincronizzato automaticamente sulle parti cantate.');
+  };
+
+  // Shift all lyrics earlier/later in one tap (fixes uniform lag or lead)
+  const handleShiftAllLyrics = (deltaSeconds: number) => {
+    if (lyrics.length === 0) return;
+    const shifted = shiftLyricsTiming(lyrics, deltaSeconds, duration || 30);
+    setLyrics(shifted);
+    if (hasLrcTimestamps(rawText)) {
+      const lrcLines = formatLrc(shifted, title, artist)
+        .split('\n')
+        .filter((line) => /^\[\d{2}:\d{2}/.test(line))
+        .join('\n');
+      if (lrcLines) setRawText(lrcLines);
+    }
+    const label =
+      deltaSeconds < 0
+        ? `Testo anticipato di ${Math.abs(deltaSeconds).toFixed(1)}s`
+        : `Testo posticipato di ${deltaSeconds.toFixed(1)}s`;
+    notify(label);
+  };
+
+  // Speed up (< 1) or slow down (> 1) overall lyric scrolling pace in one tap
+  const handleScaleLyricsTempo = (scaleFactor: number) => {
+    if (lyrics.length === 0) return;
+    const scaled = scaleLyricsPacing(lyrics, scaleFactor, duration || 30);
+    setLyrics(scaled);
+    if (hasLrcTimestamps(rawText)) {
+      const lrcLines = formatLrc(scaled, title, artist)
+        .split('\n')
+        .filter((line) => /^\[\d{2}:\d{2}/.test(line))
+        .join('\n');
+      if (lrcLines) setRawText(lrcLines);
+    }
+    const pct = Math.round(Math.abs(1 - scaleFactor) * 100);
+    notify(
+      scaleFactor < 1
+        ? `Scorrimento testo velocizzato (+${pct}%).`
+        : `Scorrimento testo rallentato (-${pct}%).`
+    );
   };
 
   // Update lyrics from SyncPanel (keep LRC timestamps & instrumental markers intact)
@@ -984,6 +1049,8 @@ export default function App() {
               onCancelExtraction={handleCancelExtraction}
               onToggleAutoExtract={setAutoExtractOnUpload}
               onAutoSync={handleAutoSync}
+              onShiftAllLyrics={handleShiftAllLyrics}
+              onScaleLyricsTempo={handleScaleLyricsTempo}
               onSeekToLine={(t) => {
                 handleSeek(t);
                 if (!isPlaying) void handleTogglePlay();
@@ -1002,6 +1069,8 @@ export default function App() {
               isPlaying={isPlaying}
               activeIndex={activeLyricState.activeIndex}
               onUpdateLyrics={handleUpdateLyrics}
+              onShiftAllLyrics={handleShiftAllLyrics}
+              onScaleLyricsTempo={handleScaleLyricsTempo}
               onTogglePlay={() => void handleTogglePlay()}
               onSeek={handleSeek}
               onNotify={notify}

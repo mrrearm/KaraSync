@@ -24,6 +24,8 @@ interface SyncPanelProps {
   isPlaying: boolean;
   activeIndex: number;
   onUpdateLyrics: (next: LyricLine[]) => void;
+  onShiftAllLyrics: (deltaSeconds: number) => void;
+  onScaleLyricsTempo: (scaleFactor: number) => void;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
   onNotify: (msg: string) => void;
@@ -38,6 +40,8 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   isPlaying,
   activeIndex,
   onUpdateLyrics,
+  onShiftAllLyrics,
+  onScaleLyricsTempo,
   onTogglePlay,
   onSeek,
   onNotify,
@@ -260,6 +264,50 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
                 className="px-3 py-2.5 rounded-lg border border-white/[0.12] hover:border-white/[0.25] text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Fine
+              </button>
+            </div>
+          </div>
+        )}
+
+        {lyrics.length > 0 && !tapMode && (
+          <div className="rounded-lg bg-[#13151B] border border-white/[0.08] p-2.5 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#8D92A3]">
+              <span className="font-medium text-[#D1D4DF]">
+                Calibrazione globale
+              </span>
+              <span>Applica a tutte le righe</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { label: '-0.5s', delta: -0.5 },
+                { label: '-0.2s', delta: -0.2 },
+                { label: '+0.2s', delta: 0.2 },
+                { label: '+0.5s', delta: 0.5 },
+              ].map((btn) => (
+                <button
+                  key={btn.label}
+                  type="button"
+                  onClick={() => onShiftAllLyrics(btn.delta)}
+                  className="py-1.5 px-1 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-mono font-medium text-white transition-colors cursor-pointer"
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onScaleLyricsTempo(0.95)}
+                className="py-1.5 px-2 rounded-md bg-[#FF3B5C]/15 hover:bg-[#FF3B5C]/25 border border-[#FF3B5C]/30 text-[11px] font-semibold text-[#FF8FA3] hover:text-white transition-colors cursor-pointer"
+              >
+                Più veloce (+5%)
+              </button>
+              <button
+                type="button"
+                onClick={() => onScaleLyricsTempo(1.05)}
+                className="py-1.5 px-2 rounded-md bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-medium text-[#D1D4DF] hover:text-white transition-colors cursor-pointer"
+              >
+                Più lento (-5%)
               </button>
             </div>
           </div>

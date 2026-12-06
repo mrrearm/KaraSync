@@ -51,6 +51,8 @@ interface StudioPanelProps {
   onCancelExtraction: () => void;
   onToggleAutoExtract: (enabled: boolean) => void;
   onAutoSync: () => void;
+  onShiftAllLyrics: (deltaSeconds: number) => void;
+  onScaleLyricsTempo: (scaleFactor: number) => void;
   onSeekToLine: (time: number) => void;
   onOpenSyncTab: () => void;
 }
@@ -83,6 +85,8 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
   onCancelExtraction,
   onToggleAutoExtract,
   onAutoSync,
+  onShiftAllLyrics,
+  onScaleLyricsTempo,
   onSeekToLine,
   onOpenSyncTab,
 }) => {
@@ -463,6 +467,51 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
                 <span>Carica .TXT / .LRC</span>
               </button>
             </div>
+
+            {lyrics.length > 0 && (
+              <div className="rounded-lg bg-[#13151B] border border-white/[0.08] p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-[#8D92A3]">
+                  <span className="font-medium text-[#D1D4DF]">
+                    Regola sincronia testo
+                  </span>
+                  <span>Anticipo e velocità</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isExtractingLyrics}
+                    onClick={() => onShiftAllLyrics(-0.5)}
+                    className="px-2.5 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-40 text-[11px] font-medium text-white transition-colors cursor-pointer"
+                  >
+                    Anticipa -0.5s
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExtractingLyrics}
+                    onClick={() => onShiftAllLyrics(0.5)}
+                    className="px-2.5 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-40 text-[11px] font-medium text-white transition-colors cursor-pointer"
+                  >
+                    Posticipa +0.5s
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExtractingLyrics}
+                    onClick={() => onScaleLyricsTempo(0.95)}
+                    className="px-2.5 py-1.5 rounded-md bg-[#FF3B5C]/15 hover:bg-[#FF3B5C]/25 border border-[#FF3B5C]/30 disabled:opacity-40 text-[11px] font-semibold text-[#FF8FA3] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Testo più veloce (+5%)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExtractingLyrics}
+                    onClick={() => onScaleLyricsTempo(1.05)}
+                    className="px-2.5 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-40 text-[11px] font-medium text-[#D1D4DF] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Testo più lento (-5%)
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8D92A3] pt-1">
               <span>Vuoi rifinire il timing al decimo di secondo?</span>
