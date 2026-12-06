@@ -1,0 +1,169 @@
+name: Build & Deploy KaraSync (HTML Online + Android APK)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    name: Build Android APK (senza pulsante Scarica APK + safe system bars)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies & build APK web bundle
+        env:
+          VITE_APP_TARGET: apk
+          VITE_BASE_PATH: ./
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+          npm run build
+
+      - name: Create Capacitor Android project & protect system bars
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+          npx cap sync android
+          node scripts/patch-android-system-bars.mjs
+
+      - name: Compile Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APK artifact
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/KaraSync-by-RayD.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaraSync-by-RayD-APK
+          path: release-assets/KaraSync-by-RayD.apk
+
+  build-html:
+    name: Build Versione HTML Online (con pulsante Scarica APK Android)
+    needs: [build-apk]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+
+      - name: Build online HTML bundle
+        env:
+          VITE_APP_TARGET: web
+          VITE_BASE_PATH: ./
+        run: npm run build
+
+      - name: Download compiled APK & bundle into online HTML site
+        uses: actions/download-artifact@v4
+        with:
+          name: KaraSync-by-RayD-APK
+          path: dist/downloads
+
+      - name: Create SPA fallback & disable Jekyll on GitHub Pages
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
+
+      - name: Package HTML archive
+        run: |
+          mkdir -p release-assets
+          cd dist && zip -r ../release-assets/KaraSync-by-RayD-HTML.zip .
+
+      - name: Upload HTML bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaraSync-by-RayD-HTML
+          path: release-assets/KaraSync-by-RayD-HTML.zip
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    name: Pubblica Versione HTML Online su GitHub Pages
+    needs: [build-html]
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  publish-release:
+    name: Pubblica Release GitHub (HTML + APK)
+    needs: [build-apk, build-html]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download HTML artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: KaraSync-by-RayD-HTML
+          path: release-assets
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: KaraSync-by-RayD-APK
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/KaraSync-by-RayD-HTML.zip
+            release-assets/KaraSync-by-RayD.apk

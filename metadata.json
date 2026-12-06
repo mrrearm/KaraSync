@@ -1,0 +1,6 @@
+{
+  "name": "KaraSync",
+  "description": "Carica la tua canzone e il testo per creare video karaoke sincronizzati, leggerli a schermo e condividerli subito sui social media.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
