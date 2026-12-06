@@ -13,6 +13,7 @@ import {
   formatLrc,
   formatTimePrecise,
 } from '../utils/lyrics';
+import { saveBlobFile } from '../utils/platform';
 
 interface SyncPanelProps {
   title: string;
@@ -162,26 +163,30 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
     ]);
   };
 
-  const handleDownloadLrc = () => {
-    const content = formatLrc(lyrics, title, artist);
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(title || 'karasync').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.lrc`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    onNotify('File .LRC scaricato.');
+  const handleDownloadLrc = async () => {
+    try {
+      const content = formatLrc(lyrics, title, artist);
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const fileName = `${(title || 'karasync').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.lrc`;
+      const res = await saveBlobFile(blob, fileName, 'text/plain;charset=utf-8');
+      if (res.method === 'android-native') {
+        onNotify(`File .LRC salvato in ${res.location || 'Download/KaraSync'}.`);
+      } else {
+        onNotify('File .LRC scaricato.');
+      }
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Impossibile scaricare il file .LRC.'
+      );
+    }
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden divide-y divide-white/[0.08]">
+    <div className="flex flex-col h-full w-full max-w-full overflow-hidden divide-y divide-white/[0.08]">
       {/* Live Tap-to-Sync Studio Control */}
-      <section className="p-5 space-y-3.5 shrink-0">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+      <section className="p-4 sm:p-5 space-y-3.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-white">
               Sincronizzazione a Tempo
             </h2>
@@ -191,7 +196,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
           </div>
           <button
             type="button"
-            onClick={handleDownloadLrc}
+            onClick={() => void handleDownloadLrc()}
             disabled={lyrics.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.1] hover:border-white/[0.24] disabled:opacity-40 text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -205,12 +210,12 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             type="button"
             onClick={handleStartTapSync}
             disabled={lyrics.length === 0}
-            className="w-full py-3 px-4 rounded-xl bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-40 text-sm font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full py-3 px-4 rounded-xl bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-40 text-sm font-semibold text-white transition-colors cursor-pointer"
           >
             Avvia Sync Live dall’inizio
           </button>
         ) : (
-          <div className="space-y-3 rounded-xl bg-[#13151B] border border-[#FF3B5C]/40 p-4">
+          <div className="space-y-3 rounded-xl bg-[#13151B] border border-[#FF3B5C]/40 p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-xs text-[#A1A5B5] tabular-nums">
               <span>
                 Riga {Math.min(tapCursor + 1, lyrics.length)} di {lyrics.length}
@@ -220,17 +225,17 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               </span>
             </div>
 
-            <p className="text-sm font-semibold text-white leading-snug min-h-[2.5rem]">
+            <p className="text-sm font-semibold text-white leading-snug min-h-[2.5rem] break-words">
               {lyrics[tapCursor]?.isInstrumental
                 ? `♪ ${lyrics[tapCursor].text}`
                 : lyrics[tapCursor]?.text || 'Completato'}
             </p>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={stampCurrentLine}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] text-xs font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+                className="flex-1 min-w-[160px] py-2.5 px-3 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 Segna Riga Ora (Invio / T)
               </button>
@@ -328,7 +333,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8D92A3]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#8D92A3]">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"

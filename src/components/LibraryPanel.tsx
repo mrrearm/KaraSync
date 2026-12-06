@@ -34,8 +34,8 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden divide-y divide-white/[0.08]">
-      <section className="p-5 space-y-3 shrink-0">
+    <div className="flex flex-col h-full w-full max-w-full overflow-hidden divide-y divide-white/[0.08]">
+      <section className="p-4 sm:p-5 space-y-3 shrink-0">
         <div>
           <h2 className="text-sm font-semibold text-white">
             Libreria Progetti

@@ -6,13 +6,20 @@ import {
   ExternalLink,
   FileCode2,
   Film,
+  Loader2,
   Share2,
   Smartphone,
   X,
 } from 'lucide-react';
 import { ASPECT_DIMENSIONS, AspectRatio } from '../types';
 import { formatTime } from '../utils/lyrics';
-import { getApkDownloadUrl, isAndroidApkRuntime } from '../utils/platform';
+import {
+  getApkDownloadUrl,
+  hasNativeAndroidBridge,
+  isAndroidApkRuntime,
+  saveBlobFile,
+  shareNativeAndroidUri,
+} from '../utils/platform';
 import { ExportedVideoResult } from '../utils/videoExporter';
 
 export type ClipMode = 'full' | '15s' | '30s';
@@ -65,6 +72,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
 }) => {
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [isCheckingApk, setIsCheckingApk] = useState(false);
+  const [isSavingVideo, setIsSavingVideo] = useState(false);
   const showAndroidApkDownload = !isAndroidApkRuntime();
 
   const handleDownloadAndroidApk = async () => {
@@ -102,15 +110,39 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
 
   const encodedText = encodeURIComponent(shareCaption);
 
-  const handleDownloadVideo = () => {
-    if (!exportedVideo) return;
-    const a = document.createElement('a');
-    a.href = exportedVideo.url;
-    a.download = exportedVideo.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    onNotify(`Video salvato: ${exportedVideo.fileName}`);
+  const handleDownloadVideo = async (): Promise<{
+    saved: boolean;
+    uri?: string;
+    location?: string;
+  }> => {
+    if (!exportedVideo || isSavingVideo) {
+      return { saved: false };
+    }
+    setIsSavingVideo(true);
+    try {
+      const result = await saveBlobFile(
+        exportedVideo.blob,
+        exportedVideo.fileName,
+        exportedVideo.mimeType
+      );
+      if (result.method === 'android-native') {
+        onNotify(
+          `Video salvato in Galleria (${result.location || 'Movies/KaraSync'})`
+        );
+      } else {
+        onNotify(`Video salvato: ${exportedVideo.fileName}`);
+      }
+      return { saved: true, uri: result.uri, location: result.location };
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Impossibile salvare il video sul dispositivo.'
+      );
+      return { saved: false };
+    } finally {
+      setIsSavingVideo(false);
+    }
   };
 
   const handleCopyCaption = async () => {
@@ -125,7 +157,22 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
   };
 
   const handleNativeShare = async () => {
-    if (!exportedVideo) return;
+    if (!exportedVideo || isSavingVideo) return;
+
+    // Inside Android APK: save directly to MediaStore and open Android's native Share Sheet
+    if (hasNativeAndroidBridge()) {
+      const saved = await handleDownloadVideo();
+      if (saved.saved && saved.uri) {
+        const opened = shareNativeAndroidUri(
+          saved.uri,
+          exportedVideo.mimeType,
+          `${title || 'Karaoke'} — KaraSync`
+        );
+        if (opened) return;
+      }
+      return;
+    }
+
     const videoFile = new File([exportedVideo.blob], exportedVideo.fileName, {
       type: exportedVideo.mimeType,
     });
@@ -152,7 +199,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
     }
 
     // Fallback: download file + copy caption so the user can post immediately
-    handleDownloadVideo();
+    await handleDownloadVideo();
     await handleCopyCaption();
     onNotify('Video scaricato e didascalia copiata: pronto da pubblicare sui social.');
   };
@@ -168,12 +215,12 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
   return (
     <div
       id="social-export-dock"
-      className="rounded-xl bg-[#13151B] border border-white/[0.08] p-4 space-y-3.5"
+      className="w-full max-w-full overflow-hidden rounded-xl bg-[#13151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-3.5"
     >
       {/* Top row: Export controls & Clip range */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center p-0.5 rounded-lg bg-[#0B0C10] border border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="grid grid-cols-3 sm:inline-flex items-center p-0.5 rounded-lg bg-[#0B0C10] border border-white/[0.08] w-full sm:w-auto">
             {(
               [
                 { id: 'full', label: 'Brano intero' },
@@ -186,7 +233,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={() => onClipModeChange(opt.id)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors text-center truncate cursor-pointer ${
                   clipMode === opt.id
                     ? 'bg-white/[0.12] text-white'
                     : 'text-[#8D92A3] hover:text-white'
@@ -197,20 +244,16 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
             ))}
           </div>
 
-          <div className="text-xs text-[#8D92A3] tabular-nums">
+          <div className="text-xs text-[#8D92A3] tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span>{ASPECT_DIMENSIONS[aspectRatio].label}</span>
-            <span className="mx-1.5" aria-hidden="true">
-              ·
-            </span>
+            <span aria-hidden="true">·</span>
             <span>{formatTime(estimatedDuration)}</span>
-            <span className="mx-1.5" aria-hidden="true">
-              ·
-            </span>
+            <span aria-hidden="true">·</span>
             <span>{ASPECT_DIMENSIONS[aspectRatio].platform}</span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {!isExporting ? (
             <>
               {showAndroidApkDownload && (
@@ -219,10 +262,10 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
                   onClick={() => void handleDownloadAndroidApk()}
                   disabled={isCheckingApk}
                   title="Scarica l'app Android KaraSync by Ray D (.apk)"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A2420] border border-[#10B981]/40 hover:border-[#10B981] disabled:opacity-50 text-xs font-semibold text-[#6EE7B7] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A2420] border border-[#10B981]/40 hover:border-[#10B981] disabled:opacity-50 text-xs font-semibold text-[#6EE7B7] hover:text-white transition-colors cursor-pointer"
                 >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  {isCheckingApk ? 'Verifica APK...' : 'Scarica APK Android'}
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isCheckingApk ? 'Verifica APK...' : 'Scarica APK Android'}</span>
                 </button>
               )}
 
@@ -231,30 +274,30 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
                 onClick={onExportHtml}
                 disabled={duration <= 0 || isExportingHtml}
                 title="Scarica player karaoke autonomo in formato HTML"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/[0.12] hover:border-white/[0.26] disabled:opacity-40 text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-white/[0.12] hover:border-white/[0.26] disabled:opacity-40 text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors cursor-pointer"
               >
-                <FileCode2 className="w-3.5 h-3.5" />
-                {isExportingHtml ? 'Creo HTML...' : 'Esporta HTML'}
+                <FileCode2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isExportingHtml ? 'Creo HTML...' : 'Esporta HTML'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onStartExport}
                 disabled={duration <= 0}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-40 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-40 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                <Film className="w-3.5 h-3.5" />
-                Crea Video MP4
+                <Film className="w-3.5 h-3.5 shrink-0" />
+                <span>Crea Video MP4</span>
               </button>
             </>
           ) : (
             <button
               type="button"
               onClick={onCancelExport}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/[0.14] hover:border-white/[0.28] text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/[0.14] hover:border-white/[0.28] text-xs font-medium text-white transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
-              Annulla ({Math.round(exportProgress)}%)
+              <X className="w-3.5 h-3.5 shrink-0" />
+              <span>Annulla ({Math.round(exportProgress)}%)</span>
             </button>
           )}
         </div>
@@ -284,7 +327,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
             controls
             playsInline
             preload="metadata"
-            className="w-full sm:w-64 h-40 rounded-lg bg-black object-contain border border-white/[0.1] shrink-0"
+            className="w-full sm:w-64 max-w-full h-44 sm:h-40 rounded-lg bg-black object-contain border border-white/[0.1] sm:shrink-0"
           />
 
           <div className="flex-1 min-w-0 space-y-2.5">
@@ -293,7 +336,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
                 <p className="text-sm font-semibold text-white truncate">
                   Video MP4 pronto per i social
                 </p>
-                <p className="text-xs text-[#8D92A3] tabular-nums mt-0.5">
+                <p className="text-xs text-[#8D92A3] tabular-nums mt-0.5 break-words">
                   {exportedVideo.extension.toUpperCase()} ·{' '}
                   {formatFileSize(exportedVideo.sizeBytes)} ·{' '}
                   {formatTime(exportedVideo.duration)}
@@ -304,7 +347,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
                 type="button"
                 onClick={onClearExport}
                 title="Chiudi anteprima video"
-                className="p-1 rounded text-[#757A8C] hover:text-white transition-colors cursor-pointer"
+                className="p-1 rounded text-[#757A8C] hover:text-white transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -313,33 +356,43 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleDownloadVideo}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-[#0B0C10] hover:bg-[#E7E9F0] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                disabled={isSavingVideo}
+                onClick={() => void handleDownloadVideo()}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-lg bg-white text-[#0B0C10] hover:bg-[#E7E9F0] disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                Scarica .{exportedVideo.extension}
+                {isSavingVideo ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isSavingVideo
+                    ? 'Salvataggio...'
+                    : `Scarica .${exportedVideo.extension}`}
+                </span>
               </button>
 
               <button
                 type="button"
-                onClick={handleNativeShare}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                disabled={isSavingVideo}
+                onClick={() => void handleNativeShare()}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-60 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                Condividi
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Condividi</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleCopyCaption}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/[0.12] hover:border-white/[0.25] text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => void handleCopyCaption()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-white/[0.12] hover:border-white/[0.25] text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors cursor-pointer"
               >
                 {copiedCaption ? (
-                  <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                  <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="w-3.5 h-3.5 shrink-0" />
                 )}
-                {copiedCaption ? 'Copiata' : 'Copia didascalia'}
+                <span>{copiedCaption ? 'Copiata' : 'Copia didascalia'}</span>
               </button>
             </div>
           </div>
@@ -349,7 +402,7 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
       {/* Direct Social Destinations Strip */}
       <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-[#8D92A3]">Pubblica direttamente su:</span>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {[
             {
               name: 'TikTok',
@@ -383,10 +436,10 @@ export const SocialExportDock: React.FC<SocialExportDockProps> = ({
               href={social.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[#C6CAD6] hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 text-[#C6CAD6] hover:text-white transition-colors"
             >
               <span>{social.name}</span>
-              <ExternalLink className="w-3 h-3 opacity-60" />
+              <ExternalLink className="w-3 h-3 opacity-60 shrink-0" />
             </a>
           ))}
         </div>

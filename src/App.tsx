@@ -820,13 +820,13 @@ export default function App() {
 
   const canvasAspectStyle =
     style.aspectRatio === '9:16'
-      ? 'aspect-[9/16] max-h-[540px] w-auto'
+      ? 'aspect-[9/16] max-h-[62dvh] sm:max-h-[540px] max-w-full w-auto h-auto'
       : style.aspectRatio === '1:1'
-        ? 'aspect-square max-h-[520px] w-auto'
-        : 'aspect-video w-full max-w-[820px]';
+        ? 'aspect-square w-full max-w-[min(100%,520px)] h-auto'
+        : 'aspect-video w-full max-w-[820px] h-auto';
 
   return (
-    <div className="min-h-dvh bg-[#0B0C10] text-[#F4F4F6] flex flex-col safe-area-shell">
+    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-[#0B0C10] text-[#F4F4F6] flex flex-col safe-area-shell">
       {/* Hidden native audio player wired to Web Audio API */}
       <audio
         ref={audioRef}
@@ -841,26 +841,83 @@ export default function App() {
         }}
       />
 
-      {/* Strict 3-Zone Top Bar Contract */}
-      <header className="h-16 px-6 lg:px-8 border-b border-white/[0.08] bg-[#0B0C10]/95 backdrop-blur-sm sticky top-0 z-30 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-element brand wordmark */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('studio')}
-          className="font-display text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] rounded"
-        >
-          KaraSync
-        </button>
+      {/* Responsive Top Bar: Single-row 3-zone on desktop, 2-row zero-horizontal-scroll on mobile */}
+      <header className="w-full max-w-full border-b border-white/[0.08] bg-[#0B0C10]/95 backdrop-blur-sm sticky top-0 z-30">
+        <div className="h-14 lg:h-16 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+          {/* Zone 1: Custom App Icon + Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('studio')}
+            className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] rounded-lg"
+          >
+            <img
+              src="./icon-192.png"
+              alt="KaraSync by Ray D"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-contain shrink-0"
+            />
+            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-white whitespace-nowrap">
+              KaraSync
+            </span>
+          </button>
 
-        {/* Zone 2: 4 concise single-line navigation links */}
+          {/* Zone 2 (Desktop): 4 concise single-line navigation links */}
+          <nav
+            aria-label="Sezioni studio"
+            className="hidden lg:flex items-center gap-6 lg:gap-8"
+          >
+            {(
+              [
+                { id: 'studio', label: 'Studio' },
+                { id: 'sync', label: 'Sincronizza' },
+                { id: 'style', label: 'Stile' },
+                { id: 'library', label: 'Libreria' },
+              ] as Array<{ id: WorkspaceTab; label: string }>
+            ).map((nav) => {
+              const active = activeTab === nav.id;
+              return (
+                <button
+                  key={nav.id}
+                  type="button"
+                  onClick={() => setActiveTab(nav.id)}
+                  className={`relative py-5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-white'
+                      : 'text-[#8D92A3] hover:text-[#E2E4EC]'
+                  }`}
+                >
+                  {nav.label}
+                  {active && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FF3B5C]" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Single primary action */}
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={handleTopBarExportClick}
+              disabled={isExporting}
+              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-50 text-xs font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {isExporting
+                ? `Esporta ${Math.round(exportProgress)}%`
+                : 'Esporta Video'}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Navigation Row: 4 equal columns fitting 100% width with ZERO horizontal scroll */}
         <nav
-          aria-label="Sezioni studio"
-          className="flex items-center gap-6 lg:gap-8 overflow-x-auto"
+          aria-label="Sezioni studio mobile"
+          className="lg:hidden grid grid-cols-4 border-t border-white/[0.06] px-1.5"
         >
           {(
             [
               { id: 'studio', label: 'Studio' },
-              { id: 'sync', label: 'Sincronizza' },
+              { id: 'sync', label: 'Sync' },
               { id: 'style', label: 'Stile' },
               { id: 'library', label: 'Libreria' },
             ] as Array<{ id: WorkspaceTab; label: string }>
@@ -871,7 +928,7 @@ export default function App() {
                 key={nav.id}
                 type="button"
                 onClick={() => setActiveTab(nav.id)}
-                className={`relative py-5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative py-2.5 px-1 text-xs font-medium text-center truncate transition-colors cursor-pointer ${
                   active
                     ? 'text-white'
                     : 'text-[#8D92A3] hover:text-[#E2E4EC]'
@@ -879,32 +936,18 @@ export default function App() {
               >
                 {nav.label}
                 {active && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FF3B5C]" />
+                  <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#FF3B5C]" />
                 )}
               </button>
             );
           })}
         </nav>
-
-        {/* Zone 3: Single primary action */}
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={handleTopBarExportClick}
-            disabled={isExporting}
-            className="px-4 py-2 rounded-lg bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-50 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {isExporting
-              ? `Esportazione ${Math.round(exportProgress)}%`
-              : 'Esporta Video'}
-          </button>
-        </div>
       </header>
 
-      {/* Main Studio Workspace (Full 1440px Desktop Presence) */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]">
+      {/* Main Studio Workspace (Vertical single-column on mobile, 2-column on desktop) */}
+      <main className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[420px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)] overflow-x-hidden">
         {/* Left Column: Contextual Studio Controls */}
-        <aside className="border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#0E1016] lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16 overflow-hidden">
+        <aside className="w-full min-w-0 max-w-full border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#0E1016] lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16 overflow-hidden">
           {activeTab === 'studio' && (
             <StudioPanel
               title={title}
@@ -989,10 +1032,10 @@ export default function App() {
         </aside>
 
         {/* Right Focal Stage: Live Karaoke Canvas + Waveform + Direct Social Share */}
-        <section className="p-5 lg:p-7 flex flex-col gap-5 min-w-0">
+        <section className="p-3.5 sm:p-5 lg:p-7 flex flex-col gap-4 sm:gap-5 min-w-0 w-full max-w-full overflow-x-hidden">
           {/* Workspace Toolbar (Clean unboxed metadata + Quick Aspect Switch + Save + Fullscreen) */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0 max-w-full">
               <h1 className="font-display text-lg font-bold text-white truncate">
                 {title || 'Nuovo Karaoke'}
               </h1>
@@ -1007,7 +1050,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               {/* Quick Karaoke Text Color Selector directly on the main stage */}
               <div
                 aria-label="Colore testo karaoke"
@@ -1101,28 +1144,28 @@ export default function App() {
           <div
             className={
               isFullscreenMode
-                ? 'fixed inset-0 z-50 bg-[#07080B] flex flex-col items-center justify-center safe-area-fullscreen gap-5'
-                : 'relative rounded-2xl bg-[#101218] border border-white/[0.08] p-4 sm:p-6 flex items-center justify-center min-h-[380px] sm:min-h-[480px]'
+                ? 'fixed inset-0 z-50 bg-[#07080B] flex flex-col items-center justify-center safe-area-fullscreen gap-5 overflow-hidden'
+                : 'relative w-full max-w-full overflow-hidden rounded-2xl bg-[#101218] border border-white/[0.08] p-2.5 sm:p-6 flex items-center justify-center min-h-[300px] sm:min-h-[460px]'
             }
           >
             {isFullscreenMode && (
-              <div className="w-full max-w-4xl flex items-center justify-between">
-                <div className="text-sm font-medium text-[#D1D4DF] truncate">
+              <div className="w-full max-w-4xl flex items-center justify-between gap-2 min-w-0">
+                <div className="text-sm font-medium text-[#D1D4DF] truncate min-w-0">
                   {title} · {artist}
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsFullscreenMode(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-medium text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-medium text-white transition-colors shrink-0 cursor-pointer"
                 >
                   <Minimize2 className="w-3.5 h-3.5" />
-                  Chiudi schermo intero
+                  Chiudi
                 </button>
               </div>
             )}
 
             <div
-              className={`relative flex items-center justify-center ${
+              className={`relative flex items-center justify-center max-w-full overflow-hidden ${
                 isFullscreenMode
                   ? 'flex-1 w-full min-h-0'
                   : 'w-full'
@@ -1135,7 +1178,7 @@ export default function App() {
                 }}
                 className={`rounded-xl shadow-2xl border border-white/[0.1] bg-[#0B0C10] cursor-pointer object-contain ${
                   isFullscreenMode
-                    ? 'max-h-[78vh] max-w-full w-auto h-auto'
+                    ? 'max-h-[76dvh] max-w-full w-auto h-auto'
                     : canvasAspectStyle
                 }`}
               />
@@ -1310,7 +1353,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-[#181B24] border border-white/[0.14] px-4 py-3 text-xs font-medium text-white shadow-xl"
+          className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-5 sm:right-5 z-50 sm:max-w-sm rounded-xl bg-[#181B24] border border-white/[0.14] px-4 py-3 text-xs font-medium text-white shadow-xl break-words"
         >
           {toast}
         </div>

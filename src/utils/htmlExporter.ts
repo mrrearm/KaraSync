@@ -1,4 +1,5 @@
 import { LyricLine, VideoStyleConfig } from '../types';
+import { saveBlobFile } from './platform';
 
 export interface StandaloneHtmlOptions {
   title: string;
@@ -257,13 +258,6 @@ export async function exportStandaloneKaraokeHtml(
 
   const fileName = `${slugifyFileName(safeTitle)}-karasync-by-ray-d.html`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  await saveBlobFile(blob, fileName, 'text/html;charset=utf-8');
   return fileName;
 }

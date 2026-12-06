@@ -114,9 +114,9 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
   const displayBpm = verificationMeta?.bpm ?? estimatedBpm;
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto divide-y divide-white/[0.08]">
+    <div className="flex flex-col h-full w-full max-w-full overflow-y-auto overflow-x-hidden divide-y divide-white/[0.08]">
       {/* Section 1: Audio Track Upload & Metadata */}
-      <section className="p-5 space-y-4">
+      <section className="p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-white">1. Traccia Audio</h2>
           <button
@@ -208,7 +208,7 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
           </span>
         </button>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label
               htmlFor="track-title"
@@ -245,8 +245,8 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
       </section>
 
       {/* Section 2: Lyrics Input / Live Reading Teleprompter */}
-      <section className="p-5 flex-1 flex flex-col min-h-[320px] space-y-3.5">
-        <div className="flex items-center justify-between gap-3">
+      <section className="p-4 sm:p-5 flex-1 flex flex-col min-h-[320px] space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <h2 className="text-sm font-semibold text-white">2. Testo Karaoke</h2>
 
           {/* Interactive segmented mode switch (Edit vs Read/Follow) */}
@@ -317,10 +317,10 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
             type="button"
             onClick={onExtractLyrics}
             disabled={isAnalyzingAudio || duration <= 0}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-50 text-xs font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF3B5C] hover:bg-[#E53251] disabled:opacity-50 text-xs font-semibold text-white text-center transition-colors cursor-pointer"
           >
-            <AudioLines className="w-4 h-4" />
-            Estrai e verifica testo dalla canzone
+            <AudioLines className="w-4 h-4 shrink-0" />
+            <span>Estrai e verifica testo dalla canzone</span>
           </button>
         ) : (
           <div className="rounded-xl bg-[#13151B] border border-[#FF3B5C]/40 p-3.5 space-y-2.5">
@@ -447,24 +447,24 @@ export const StudioPanel: React.FC<StudioPanelProps> = ({
                 type="button"
                 onClick={onAutoSync}
                 disabled={lyrics.length === 0 || isExtractingLyrics}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] disabled:opacity-40 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] disabled:opacity-40 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                <Wand2 className="w-3.5 h-3.5 text-[#FF3B5C]" />
-                Auto-Sincronizza
+                <Wand2 className="w-3.5 h-3.5 text-[#FF3B5C] shrink-0" />
+                <span>Auto-Sincronizza</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => lyricsInputRef.current?.click()}
                 disabled={isExtractingLyrics}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-white/[0.1] hover:border-white/[0.22] disabled:opacity-40 text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-white/[0.1] hover:border-white/[0.22] disabled:opacity-40 text-xs font-medium text-[#D1D4DF] hover:text-white transition-colors cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5" />
-                Carica .TXT / .LRC
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>Carica .TXT / .LRC</span>
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-[#8D92A3] pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8D92A3] pt-1">
               <span>Vuoi rifinire il timing al decimo di secondo?</span>
               <button
                 type="button"

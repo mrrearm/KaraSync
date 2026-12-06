@@ -13,6 +13,18 @@
     background-color: #0b0c10;
     color: #f4f4f6;
     letter-spacing: 0.005em;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1,

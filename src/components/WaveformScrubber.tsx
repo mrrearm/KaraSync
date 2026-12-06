@@ -62,7 +62,7 @@ export const WaveformScrubber: React.FC<WaveformScrubberProps> = ({
           onSeek(Math.max(0, currentTime - 2));
         }
       }}
-      className={`relative h-12 w-full select-none flex items-center gap-[2px] px-1 rounded-lg bg-[#13151B] border border-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] ${
+      className={`relative h-12 w-full max-w-full overflow-hidden touch-none select-none flex items-center gap-[2px] px-1 rounded-lg bg-[#13151B] border border-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] ${
         disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
       }`}
     >

@@ -48,10 +48,10 @@ export const StylePanel: React.FC<StylePanelProps> = ({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto divide-y divide-white/[0.08]">
+    <div className="flex flex-col h-full w-full max-w-full overflow-y-auto overflow-x-hidden divide-y divide-white/[0.08]">
       {/* Aspect Ratio */}
-      <section className="p-5 space-y-3">
-        <div className="flex items-center justify-between">
+      <section className="p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-white">Formato Social</h2>
           <span className="text-xs text-[#8D92A3]">
             {ASPECT_DIMENSIONS[style.aspectRatio].platform}
